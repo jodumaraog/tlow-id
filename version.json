@@ -1,8 +1,9 @@
 {
- "version": 6,
- "date": "2026-12-28",
+ "version": 7,
+ "date": "2026-12-29",
  "changes": [
-  "For \"Other Community Gathering\" you now type the name of the gathering before anyone is recorded.",
-  "The app now tells you when a new version is out, and what changed."
+  "Attendance now records the time. Enter the start time to see who is late.",
+  "Attendance and tithe summaries now have charts, tables and highlights.",
+  "New Prophecies tab: take down prophecies and list them by month, word for word."
  ]
 }

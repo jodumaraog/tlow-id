@@ -24,8 +24,8 @@
   header .t { font-weight:700; font-size:15px; line-height:1.1; flex:1; }
   header .t small { display:block; font-weight:400; opacity:.85; font-size:12px; }
   header button { background:transparent; border:1px solid #fff8; color:#fff; border-radius:6px; padding:5px 9px; font-size:12px; }
-  nav { display:flex; background:#fff; border-bottom:1px solid #ddd; position:sticky; top:54px; z-index:4; }
-  nav button { flex:1; border:0; background:none; padding:11px 2px; font-size:13px; min-width:0; white-space:nowrap; color:#555; border-bottom:3px solid transparent; }
+  nav { display:flex; overflow-x:auto; background:#fff; border-bottom:1px solid #ddd; position:sticky; top:54px; z-index:4; }
+  nav button { flex:1 0 auto; border:0; background:none; padding:11px 8px; font-size:13px; min-width:0; white-space:nowrap; color:#555; border-bottom:3px solid transparent; }
   nav button.on { color:var(--blue); border-color:var(--gold); font-weight:600; }
   main { padding:14px; max-width:760px; margin:0 auto; }
   .card { background:#fff; border-radius:12px; padding:14px; box-shadow:0 1px 3px #0002; margin-bottom:14px; }
@@ -57,6 +57,15 @@
   .btn.red { background:#fdecea; color:var(--err); }
   label.chk { display:flex; gap:8px; align-items:center; font-size:15px; color:#1b1b1b; margin:8px 0; } label.chk input { width:20px; height:20px; flex:none; }
   h4 { margin:16px 0 6px; color:var(--blue); }
+  .bar { display:flex; align-items:center; gap:8px; font-size:13px; margin:5px 0; } .bar .l { width:74px; flex:none; color:#555; }
+  .bar .tr { flex:1; min-width:0; } .bar .f { display:block; height:14px; background:var(--blue); border-radius:0 4px 4px 0; }
+  .bar .v { flex:none; min-width:88px; text-align:right; white-space:nowrap; }
+  .hi { border-left:4px solid var(--gold); background:#fbf7ea; border-radius:6px; padding:8px 10px; margin:10px 0; font-size:14px; line-height:1.55; }
+  .wide { overflow-x:auto; } table.grid { border-collapse:collapse; font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  table.grid th, table.grid td { padding:5px 8px; border-bottom:1px solid #eee; text-align:right; }
+  table.grid th:first-child, table.grid td:first-child { text-align:left; position:sticky; left:0; background:#fff; }
+  textarea { width:100%; padding:10px; font:16px/1.45 inherit; border:1px solid #ccc; border-radius:8px; min-height:130px; }
+  .proph { border-bottom:1px solid #eee; padding:10px 2px; } .proph p { white-space:pre-wrap; margin:6px 0 0; line-height:1.5; overflow-wrap:anywhere; }
   video { width:100%; border-radius:10px; background:#000; }
   /* ID card, CR80 size 85.6 x 54 mm */
   .idcard { width:85.6mm; height:54mm; border-radius:3mm; overflow:hidden; background:#fff; border:1px solid #ccd; position:relative; margin:0 auto; font-family:Arial,sans-serif; }
@@ -114,6 +123,7 @@
     <button data-v="members">Members</button>
     <button data-v="today">Attendance</button>
     <button data-v="tithes">Tithes</button>
+    <button data-v="proph">Prophecies</button>
     <button data-v="register">Register</button>
     <button data-v="access">Access</button>
   </nav>
@@ -128,6 +138,8 @@
         </div>
         <label id="evNameL">Event name (optional, e.g. "East DPM" or "Advent Recollection")</label>
         <input id="evName" placeholder="">
+        <label>Start time of the gathering (needed to count who is late)</label>
+        <input id="evStart" type="time">
       </div>
 
       <div class="card">
@@ -213,6 +225,25 @@
         <button class="btn gold" id="btnReg">Save and create ID</button>
       </div>
     </section>
+    <!-- PROPHECIES -->
+    <section id="v-proph" class="hidden">
+      <div class="card" id="pForm">
+        <h3 style="margin-top:0">Take down a prophecy</h3>
+        <div class="row"><div><label>Date</label><input id="qDate" type="date"></div>
+          <div><label>Assembly</label><select id="qAsm"><option>Community Assembly</option><option>District Assembly</option></select></div></div>
+        <div id="qDistBox" class="hidden"><label>District</label><select id="qDist"></select></div>
+        <label>Spoken by (optional)</label><input id="qBy">
+        <label>The prophecy, word for word</label><textarea id="qText" maxlength="5000"></textarea>
+        <button class="btn gold" id="btnQSave">Save prophecy</button>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Monthly summary</h3>
+        <label>Month</label><input id="qMonth" type="month">
+        <button class="btn ghost" id="btnQ">Show month</button>
+        <div id="qBody"></div>
+      </div>
+    </section>
+
     <!-- ACCESS -->
     <section id="v-access" class="hidden">
       <div class="card">
@@ -232,6 +263,7 @@
         <label class="chk" id="gTitheL"><input type="checkbox" id="gTithe">Input tithes</label>
         <label class="chk"><input type="checkbox" id="gSum">See attendance summary</label>
         <label class="chk" id="gRegL"><input type="checkbox" id="gReg">Register new members</label>
+        <label class="chk"><input type="checkbox" id="gProph">Take down and summarize prophecies</label>
         <button class="btn gold" id="btnGrant">Save access</button>
       </div>
       <div class="card"><h4 style="margin-top:0">Who has access</h4><div id="gList" class="list"></div></div>
@@ -300,14 +332,14 @@ function signOut(silent) {
   $('btnLogin').disabled = false; $('btnLogin').textContent = 'Sign in';
   // shared devices: leave nothing of the previous person's data on screen
   stopLive(); closeModal(); S.user = null; S.members = null; S.tPick = null; S.gPick = null; S.photoFor = null;
-  ['mList', 'mCount', 'manList', 'resCard', 'aStats', 'aBody', 'tHits', 'tPicked', 'tMine', 'sStats', 'sBody', 'gHits', 'gPicked', 'gList', 'mBody'].forEach(function (id) { $(id).innerHTML = ''; });
-  ['manNo', 'manName', 'mSearch', 'tWho', 'tAmt', 'tNote', 'gWho', 'gName', 'gEmail', 'gPin'].forEach(function (id) { $(id).value = ''; });
+  ['mList', 'mCount', 'manList', 'resCard', 'aStats', 'aBody', 'tHits', 'tPicked', 'tMine', 'sStats', 'sBody', 'gHits', 'gPicked', 'gList', 'mBody', 'qBody'].forEach(function (id) { $(id).innerHTML = ''; });
+  ['manNo', 'manName', 'mSearch', 'tWho', 'tAmt', 'tNote', 'gWho', 'gName', 'gEmail', 'gPin', 'qText', 'qBy', 'evStart'].forEach(function (id) { $(id).value = ''; });
   $('resCard').classList.add('hidden');
 }
 
 var ROLE_NAMES = { ADMIN:'Admin', COMMUNITY_SERVANT:'Community Servant', SR_COORDINATOR:'Sr. Coordinator (read-only)', COORDINATOR:'District Coordinator',
   SECRETARIAT:'Secretariat', SECRETARY:'District Secretary', SWL:'SWL', MEMBER:'Helper' };
-var VIEWS = ['scan', 'members', 'today', 'tithes', 'register', 'access'];
+var VIEWS = ['scan', 'members', 'today', 'tithes', 'proph', 'register', 'access'];
 function navBtn(v) { return document.querySelector('nav button[data-v="' + v + '"]'); }
 
 function start() {
@@ -335,6 +367,10 @@ function start() {
     $('sDist').innerHTML = '<option value="">Whole community</option>' + dists;
     $('sDistBox').classList.toggle('hidden', !(u.master || u.readOnly));
     $('gDist').innerHTML = '<option value="ALL">All districts</option>' + dists;
+    $('evStart').value = load('tlow_start_' + today()) || '';
+    $('qDate').value = today(); $('qMonth').value = today().slice(0, 7); $('qDist').innerHTML = dists;
+    if (fixed) $('qDist').value = u.district;
+    $('qDist').disabled = fixed; $('pForm').classList.toggle('hidden', !u.canProphWrite);
     $('tInput').classList.toggle('hidden', !u.canTitheInput);
     $('tSumCard').classList.toggle('hidden', !u.canTitheSummary);
     $('gMaster').classList.toggle('hidden', !u.master);
@@ -343,7 +379,7 @@ function start() {
       : u.readOnly ? 'You may let a person see attendance summaries. You cannot let anyone change data.'
       : 'Let a member of your district help. You can revoke this any time, and it stops at once.';
     var show = { scan: u.canScan, members: u.seesMembers, today: u.canAttSummary, tithes: u.canTitheInput || u.canTitheSummary,
-                 register: u.canRegister, access: u.canGrant };
+                 register: u.canRegister, access: u.canGrant, proph: u.canProph };
     VIEWS.forEach(function (v) { navBtn(v).classList.toggle('hidden', !show[v]); });
     var first = VIEWS.filter(function (v) { return show[v]; })[0];
     $('noAccess').classList.toggle('hidden', !!first);
@@ -370,10 +406,12 @@ document.querySelectorAll('nav button').forEach(function (b) {
     if (b.dataset.v === 'today') loadAttendance();
     if (b.dataset.v === 'tithes') loadTithes();
     if (b.dataset.v === 'access') loadAccess();
+    if (b.dataset.v === 'proph') loadProph();
     if (b.dataset.v !== 'scan') stopLive();
   };
 });
-$('evType').onchange = function () { store('tlow_ev', this.value); $('evName').value = ''; store('tlow_evname', ''); showNameRule(); if (needsName()) $('evName').focus(); };
+$('evType').onchange = function () { store('tlow_ev', this.value); $('evName').value = ''; store('tlow_evname', ''); $('evStart').value = ''; store('tlow_start_' + today(), null); showNameRule(); if (needsName()) $('evName').focus(); };
+$('evStart').onchange = function () { store('tlow_start_' + today(), this.value || null); };
 $('evName').oninput = function () { store('tlow_evname', this.value); showNameRule(); };
 /* "Other Community Gathering" must be named before anyone is recorded */
 function isOther() { return /^other/i.test($('evType').value); }
@@ -479,19 +517,25 @@ function recordNo(no, method) {
   if (askName()) return;
   if (S.busy) return; S.busy = true;
   var rc = $('resCard'); rc.className = 'card result'; rc.innerHTML = '<div class="muted">Recording ' + esc(no) + '...</div>'; rc.classList.remove('hidden');
-  call('record', { no: no, method: method, eventType: $('evType').value, eventName: $('evName').value.trim(), date: $('evDate').value })
+  call('record', { no: no, method: method, eventType: $('evType').value, eventName: $('evName').value.trim(), date: $('evDate').value, startTime: $('evStart').value })
     .then(function (m) {
       S.busy = false; $('manNo').value = '';
       if (navigator.vibrate) navigator.vibrate(m.duplicate ? [80, 60, 80] : 120);
       rc.className = 'card result' + (m.duplicate ? ' dup' : '');
       rc.innerHTML = '<div class="msg" style="color:' + (m.duplicate ? 'var(--warn)' : 'var(--ok)') + '">' +
-        (m.duplicate ? 'Already recorded for this event' : '✔ Attendance recorded') + '</div>' + whoHtml(m) +
+        (m.duplicate ? 'Already recorded for this event' : '✔ Attendance recorded') + '</div>' +
+        '<div style="margin:-4px 0 8px">Time in: <b>' + esc(clockText(m.time)) + '</b>' + lateText(m) + '</div>' + whoHtml(m) +
         '<div class="row"><button class="btn ghost" data-a="photo">📸 ' + (m.hasPhoto ? 'Retake photo' : 'Take photo') + '</button>' +
         '<button class="btn ghost" data-a="id">🪪 View ID</button></div>' +
         (m.canTithe ? '<button class="btn gold" data-a="tithe">₱ Input tithe</button>' : '');
       wire(rc, m); loadPhoto(m.no, rc.querySelector('.ph'));
       rc.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }).catch(function (e) { S.busy = false; showBad(e.message); });
+}
+function clockText(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? ((+m[1] % 12) || 12) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM') : ''; }
+function lateText(m) {
+  if (m.minutesLate === '' || m.minutesLate === undefined) return m.start ? '' : ' · no start time set';
+  return ' · start ' + esc(clockText(m.start)) + (m.late ? ' · <b style="color:var(--warn)">⚠ Late by ' + esc(m.minutesLate) + ' min</b>' : ' · on time');
 }
 function showBad(t) { var rc = $('resCard'); rc.className = 'card result bad'; rc.innerHTML = '<div class="msg" style="color:var(--err)">Not recorded</div><div>' + esc(t) + '</div>'; }
 
@@ -566,7 +610,7 @@ function openMember(no) {
       (m.canEdit ? '<div class="row"><button class="btn ghost" data-a="edit">✏️ Change data</button><button class="btn red" data-a="delete">🗑 Delete</button></div>' : '') +
       '<div style="margin-top:12px">' + kv(rows) + '</div>' +
       (m.tithes && m.tithes.length ? '<h4>Recent tithes</h4>' + kv(m.tithes.map(function (t) { return [t.month, peso(t.amount) + ' · ' + t.method]; })) : '') +
-      (m.history && m.history.length ? '<h4>Recent attendance</h4>' + kv(m.history) : '') +
+      (m.history && m.history.length ? '<h4>Recent attendance (date and time)</h4>' + kv(m.history) : '') +
       '<button class="btn" data-a="close">Close</button>';
     wire($('mBody'), m); loadPhoto(m.no, $('mBody').querySelector('.ph'));
   }).catch(function (e) { closeModal(); toast(e.message, 4000); });
@@ -602,20 +646,79 @@ function removeMember(m) {
 
 /* ---------- attendance summary ---------- */
 function stat(n, label) { return '<div><b>' + esc(n) + '</b>' + esc(label) + '</div>'; }
-function distName(k) { return S.meta.districts[k] || k; }
+function distName(k) { return k === 'ALL' ? 'Community' : (S.meta.districts[k] || k); }
+/* ---------- charts and tables: one colour, every bar labelled ---------- */
+function districtKeys(o) { return Object.keys(S.meta.districts).filter(function (k) { return o[k] !== undefined; }); }
+function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+function best(keys, f) { return keys.slice().sort(function (a, b) { return f(b) - f(a); })[0]; }
+function highlights(l) { return '<div class="hi"><b>Highlights</b><br>' + l.join('<br>') + '</div>'; }
+function bars(title, rows, max) {
+  var top = max || Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
+  return '<h4>' + esc(title) + '</h4>' + rows.map(function (r) {
+    return '<div class="bar" title="' + esc(r[0] + ': ' + r[2]) + '"><span class="l">' + esc(r[0]) + '</span><span class="tr"><span class="f" style="width:' +
+      (r[1] > 0 ? Math.max(1, r[1] * 100 / top) : 0) + '%"></span></span><span class="v">' + esc(r[2]) + '</span></div>';
+  }).join('');
+}
+function grid(head, rows) {
+  return '<div class="wide"><table class="grid"><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' +
+    rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+}
+var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function monthName(m) { return MON[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(2, 4); }
+function whole(n) { return '₱' + Math.round(n || 0).toLocaleString('en-PH'); }
+function titheReport(r) {
+  var keys = districtKeys(r.byDistrict), sk = districtKeys(r.scores), part = r.participation, g = part.groups;
+  var pk = districtKeys(g).concat(g.ALL ? ['ALL'] : []), months = Object.keys(r.byMonth).sort();
+  var latest = part.months[part.months.length - 1], scope = g.ALL ? 'ALL' : pk[0];
+  var hi = [];
+  if (keys.length > 1) hi.push('Highest tithes: <b>' + esc(distName(best(keys, function (k) { return r.byDistrict[k]; }))) + '</b>');
+  if (sk.length > 1) hi.push('Highest average tithe score: <b>' + esc(distName(best(sk, function (k) { return r.scores[k].average; }))) + '</b>');
+  if (scope) hi.push(esc(distName(scope)) + ' members who gave: <b>' + pct(g[scope].byMonth[latest], g[scope].members) + '%</b> in ' + esc(monthName(latest)) +
+    ', <b>' + pct(g[scope].ytd, g[scope].members) + '%</b> in ' + esc(part.year) + ' to date');
+  return highlights(hi) +
+    (keys.length ? bars('Tithes by district', keys.map(function (k) { return [distName(k), r.byDistrict[k], whole(r.byDistrict[k])]; })) : '') +
+    (sk.length ? bars('Average tithe score by district', sk.map(function (k) { return [distName(k), r.scores[k].average, r.scores[k].average + '%']; }), 100) +
+      '<p class="muted">From the Tithe Score (2026 YTD) column of the member list, which the app does not update.</p>' : '') +
+    (months.length ? '<h4>Tithes per month by district</h4>' + grid(['District'].concat(months.map(monthName), ['Total']),
+      districtKeys(r.byDistrictMonth).map(function (k) {
+        return [distName(k)].concat(months.map(function (m) { return whole(r.byDistrictMonth[k][m]); }), [whole(r.byDistrict[k])]);
+      }).concat([['Total'].concat(months.map(function (m) { return whole(r.byMonth[m]); }), [whole(r.total)])])) : '') +
+    (pk.length ? bars('% of members who gave, ' + part.year + ' to date', pk.map(function (k) {
+        return [distName(k), pct(g[k].ytd, g[k].members), pct(g[k].ytd, g[k].members) + '% (' + g[k].ytd + '/' + g[k].members + ')']; }), 100) +
+      '<h4>% of members who gave, by month</h4>' + grid(['District', 'Members'].concat(part.months.map(monthName), ['YTD']), pk.map(function (k) {
+        return [distName(k), g[k].members].concat(part.months.map(function (m) { return pct(g[k].byMonth[m], g[k].members) + '%'; }), [pct(g[k].ytd, g[k].members) + '%']);
+      })) + '<p class="muted">Counts Underway and Covenanted members only, from tithes entered in this app.</p>' : '');
+}
 $('btnA').onclick = loadAttendance;
 function loadAttendance() {
   $('aStats').innerHTML = '<div class="muted">Loading...</div>'; $('aBody').innerHTML = '';
   call('attSummary', { from: $('aFrom').value, to: $('aTo').value, eventType: $('aType').value }).then(function (r) {
     $('aStats').innerHTML = stat(r.total, 'Attendances') + stat(r.members, 'Members');
     if (!r.total) { $('aBody').innerHTML = '<p class="muted">No attendance for this filter.</p>'; return; }
-    $('aBody').innerHTML =
-      '<h4>By district</h4>' + kv(Object.keys(r.byDistrict).map(function (k) { return [distName(k), r.byDistrict[k].count + ' (members: ' + r.byDistrict[k].members + ')']; })) +
+    var keys = districtKeys(r.byDistrict), timed = 0, late = 0;
+    keys.forEach(function (k) { timed += r.byDistrict[k].timed; late += r.byDistrict[k].late; });
+    var withTime = keys.filter(function (k) { return r.byDistrict[k].timed; });
+    var rate = function (k) { return pct(r.byDistrict[k].late, r.byDistrict[k].timed); };
+    var hi = ['Most attendances: <b>' + esc(distName(best(keys, function (k) { return r.byDistrict[k].count; }))) + '</b>'];
+    if (timed) {
+      hi.push('Late overall: <b>' + pct(late, timed) + '%</b> (' + late + ' of ' + timed + ' timed attendances)');
+      if (withTime.length > 1) {
+        hi.push('Most punctual: <b>' + esc(distName(best(withTime, function (k) { return -rate(k); }))) + '</b>');
+        if (late) hi.push('Most tardy: <b>' + esc(distName(best(withTime, rate))) + '</b>');
+      }
+    } else hi.push('No start times were entered, so lateness is not counted.');
+    $('aBody').innerHTML = highlights(hi) +
+      bars('Attendance by district', keys.map(function (k) { var x = r.byDistrict[k]; return [distName(k), x.count, x.count + ' (' + x.members + ' members)']; })) +
+      (withTime.length ? bars('Tardiness by district (% late)', withTime.map(function (k) {
+          var x = r.byDistrict[k]; return [distName(k), rate(k), rate(k) + '% (' + x.late + '/' + x.timed + ')']; }), 100) +
+        grid(['District', 'Timed', 'Late', '% late', 'Avg. min. late'], withTime.map(function (k) {
+          var x = r.byDistrict[k]; return [distName(k), x.timed, x.late, rate(k) + '%', x.late ? x.avgLate : '-']; })) +
+        '<p class="muted">Late means more than ' + esc(r.grace) + ' minutes after the start time.</p>' : '') +
       '<h4>By event type</h4>' + kv(Object.keys(r.byType).map(function (k) { return [k, r.byType[k]]; })) +
       '<h4>By gathering</h4>' + kv(r.events.map(function (e) { return [e.date, e.type + (e.name ? ' - ' + e.name : '') + ': ' + e.count]; })) +
-      '<h4>By member</h4>' + kv(r.people.map(function (p) { return [disp(p), p.count]; })) +
+      '<h4>By member</h4>' + kv(r.people.map(function (p) { return [disp(p), p.count + (p.late ? ' (late ' + p.late + ')' : '')]; })) +
       '<h4>Latest records</h4><div class="list">' + r.list.map(function (a) {
-        return '<div class="it"><span>' + esc(a.name) + '<br><span class="muted">' + esc(a.time) + ' · ' + esc(a.type) + (a.event ? ' - ' + esc(a.event) : '') + ' · ' + esc(a.method) + '</span></span><span class="pill">' + esc(a.no) + '</span></div>';
+        return '<div class="it"><span>' + esc(a.name) + '<br><span class="muted">' + esc(a.time) + (a.late ? ' · ⚠ late ' + esc(a.minutesLate) + ' min' : '') + ' · ' + esc(a.type) + (a.event ? ' - ' + esc(a.event) : '') + ' · ' + esc(a.method) + '</span></span><span class="pill">' + esc(a.no) + '</span></div>';
       }).join('') + '</div>';
   }).catch(function (e) { $('aStats').innerHTML = ''; toast(e.message, 4000); });
 }
@@ -679,16 +782,50 @@ function loadSummary() {
   $('sStats').innerHTML = '<div class="muted">Loading...</div>'; $('sBody').innerHTML = '';
   call('titheSummary', { from: $('sFrom').value, to: $('sTo').value, district: $('sDist').value }).then(function (r) {
     $('sStats').innerHTML = stat(peso(r.total), 'Total') + stat(r.givers, 'Givers') + stat(r.count, 'Entries');
-    if (!r.entries.length) { $('sBody').innerHTML = '<p class="muted">No tithes entered for these months.</p>'; return; }
-    $('sBody').innerHTML =
-      '<h4>By district</h4>' + kv(Object.keys(r.byDistrict).map(function (k) { return [distName(k), peso(r.byDistrict[k])]; })) +
-      '<h4>By month</h4>' + kv(Object.keys(r.byMonth).sort().map(function (k) { return [k, peso(r.byMonth[k])]; })) +
+    if (!r.entries.length) { $('sBody').innerHTML = '<p class="muted">No tithes entered for these months yet.</p>' + titheReport(r); return; }
+    $('sBody').innerHTML = titheReport(r) +
       '<h4>By member</h4>' + kv(r.people.map(function (p) { return [disp(p), peso(p.total) + ' · ' + p.months + ' month(s)']; })) +
       '<h4>Latest entries</h4><div class="list">' + r.entries.map(function (x) { return titheLine(x, !S.user.readOnly); }).join('') + '</div>';
     wireVoid($('sBody'), loadTithes);
   }).catch(function (e) { $('sStats').innerHTML = ''; toast(e.message, 4000); });
 }
 function loadTithes() { loadMine(); loadSummary(); }
+
+/* ---------- prophecies: kept and listed word for word ---------- */
+$('qAsm').onchange = function () { $('qDistBox').classList.toggle('hidden', this.value !== 'District Assembly'); };
+$('qText').oninput = function () { S.qId = S.qId || newId(); };
+$('btnQSave').onclick = function () {
+  var b = this, p = { id: S.qId || (S.qId = newId()), date: $('qDate').value, assembly: $('qAsm').value, district: $('qDist').value, spokenBy: $('qBy').value.trim(), text: $('qText').value.trim() };
+  if (!p.text) { toast('Type the prophecy.'); return; }
+  b.disabled = true;
+  call('addProphecy', p).then(function () {
+    b.disabled = false; S.qId = null; $('qText').value = ''; $('qBy').value = ''; $('qMonth').value = p.date.slice(0, 7); toast('Prophecy saved'); loadProph();
+  }).catch(function (e) { b.disabled = false; toast(e.message, 4000); });
+};
+$('btnQ').onclick = loadProph;
+function loadProph() {
+  $('qBody').innerHTML = '<div class="muted">Loading...</div>';
+  call('prophecySummary', { month: $('qMonth').value }).then(function (l) {
+    var item = function (x) {
+      return '<div class="proph"><span class="muted">' + esc(x.date) + (x.spokenBy ? ' · spoken by ' + esc(x.spokenBy) : '') + ' · taken down ' + esc(clockText(x.time)) + '</span>' +
+        (x.canVoid ? '<button class="btn sm red" data-pv="' + esc(x.id) + '">Remove</button>' : '') + '<p>' + esc(x.text) + '</p></div>';
+    };
+    var com = l.filter(function (x) { return x.assembly === 'Community Assembly'; });
+    var dis = l.filter(function (x) { return x.assembly === 'District Assembly'; });
+    var keys = Object.keys(S.meta.districts).filter(function (k) { return dis.some(function (x) { return x.district === k; }); });
+    $('qBody').innerHTML = '<div class="stats" style="margin-top:10px">' + stat(com.length, 'Community Assembly') + stat(dis.length, 'District Assembly') + '</div>' +
+      '<h4>Community Assemblies</h4>' + (com.map(item).join('') || '<p class="muted">None for this month.</p>') +
+      '<h4>District Assemblies</h4>' + (keys.map(function (k) {
+        return '<h4>' + esc(distName(k)) + ' District</h4>' + dis.filter(function (x) { return x.district === k; }).map(item).join('');
+      }).join('') || '<p class="muted">None for this month.</p>');
+    $('qBody').querySelectorAll('[data-pv]').forEach(function (b) {
+      b.onclick = function () {
+        if (!window.confirm('Remove this entry from the summary? It stays in the sheet, marked VOID.')) return;
+        call('voidProphecy', { id: b.dataset.pv }).then(function () { toast('Removed'); loadProph(); }).catch(function (e) { toast(e.message, 4000); });
+      };
+    });
+  }).catch(function (e) { $('qBody').innerHTML = ''; toast(e.message, 4000); });
+}
 
 /* ---------- access ---------- */
 picker('gWho', 'gHits', function (m) {
@@ -698,7 +835,7 @@ function loadAccess() {
   $('gList').innerHTML = '<div class="muted">Loading...</div>';
   call('listAccess').then(function (l) {
     $('gList').innerHTML = l.map(function (x, i) {
-      var can = [x.scan && 'scan', x.tithe && 'tithe input', x.summary && 'attendance summary', x.register && 'register'].filter(Boolean).join(', ');
+      var can = [x.scan && 'scan', x.tithe && 'tithe input', x.summary && 'attendance summary', x.register && 'register', x.prophecy && 'prophecies'].filter(Boolean).join(', ');
       return '<div class="it" style="cursor:default"><span>' + esc(x.name) + (x.active !== 'YES' ? ' <span class="pill">off</span>' : '') + '<br><span class="muted">' +
         esc(ROLE_NAMES[x.role] || x.role) + ' · ' + esc(x.district) + ' · ' + esc(x.email) + (can ? ' · may ' + esc(can) : '') + '</span></span><span style="white-space:nowrap">' +
         (x.manage ? '<button class="btn sm ghost" data-edit="' + i + '">Change</button>' + (x.active === 'YES' ? '<button class="btn sm red" data-rev="' + i + '">Revoke</button>' : '') : '') + '</span></div>';
@@ -707,7 +844,7 @@ function loadAccess() {
       b.onclick = function () {
         var x = l[b.dataset.edit]; S.gPick = null; $('gPicked').textContent = '';
         $('gName').value = x.name; $('gEmail').value = x.email; $('gPin').value = ''; $('gRole').value = x.role; $('gDist').value = x.district;
-        $('gScan').checked = x.scan; $('gTithe').checked = x.tithe; $('gSum').checked = x.summary; $('gReg').checked = x.register;
+        $('gScan').checked = x.scan; $('gTithe').checked = x.tithe; $('gSum').checked = x.summary; $('gReg').checked = x.register; $('gProph').checked = x.prophecy;
         $('gTitle').scrollIntoView({ behavior: 'smooth' });
       };
     });
@@ -724,13 +861,13 @@ function loadAccess() {
 }
 $('btnGrant').onclick = function () {
   var b = this, p = { memberNo: S.gPick ? S.gPick.no : '', name: $('gName').value.trim(), email: $('gEmail').value.trim(), pin: $('gPin').value.trim(),
-    scan: $('gScan').checked, tithe: $('gTithe').checked, summary: $('gSum').checked, register: $('gReg').checked };
+    scan: $('gScan').checked, tithe: $('gTithe').checked, summary: $('gSum').checked, register: $('gReg').checked, prophecy: $('gProph').checked };
   if (S.user.master) { p.role = $('gRole').value; p.district = $('gDist').value; }
   b.disabled = true;
   call('grantAccess', p).then(function () {
     b.disabled = false; toast('Access saved', 3000); S.gPick = null; $('gPicked').textContent = '';
     ['gName', 'gEmail', 'gPin'].forEach(function (id) { $(id).value = ''; });
-    ['gScan', 'gTithe', 'gSum', 'gReg'].forEach(function (id) { $(id).checked = false; });
+    ['gScan', 'gTithe', 'gSum', 'gReg', 'gProph'].forEach(function (id) { $(id).checked = false; });
     loadAccess();
   }).catch(function (e) { b.disabled = false; toast(e.message, 4000); });
 };
@@ -767,9 +904,10 @@ function closeModal() { $('modal').classList.add('hidden'); }
 $('modal').onclick = function (e) { if (e.target === this) closeModal(); };
 
 /* ---------- new releases ---------- */
-var APP_VERSION = 6;
-var WHATS_NEW = ['For "Other Community Gathering" you now type the name of the gathering before anyone is recorded.',
-  'The app now tells you when a new version is out, and what changed.'];
+var APP_VERSION = 7;
+var WHATS_NEW = ['Attendance now records the time. Enter the start time to see who is late.',
+  'Attendance and tithe summaries now have charts, tables and highlights.',
+  'New Prophecies tab: take down prophecies and list them by month, word for word.'];
 function updCard(title, lead, changes, button, onTap) {
   $('updBody').innerHTML = '<h3 style="margin-top:0">' + esc(title) + '</h3>' + (lead ? '<p>' + esc(lead) + '</p>' : '') +
     '<ul>' + changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><button class="btn" id="btnUpd">' + esc(button) + '</button>';
