@@ -103,6 +103,7 @@
     <button data-v="access">Access</button>
   </nav>
   <main>
+    <div class="card hidden" id="noAccess">You do not have access yet. Ask your District Coordinator or the Community Servant to allow it, then sign in again.</div>
     <!-- SCAN -->
     <section id="v-scan">
       <div class="card">
@@ -211,10 +212,11 @@
         <div id="gMaster"><div class="row"><div><label>Role</label><select id="gRole">
           <option value="MEMBER">Helper (only what is ticked)</option><option value="COORDINATOR">District Coordinator</option>
           <option value="SR_COORDINATOR">Sr. Coordinator (read-only)</option><option value="SECRETARY">District Secretary</option>
-          <option value="SECRETARIAT">Secretariat</option></select></div><div><label>District</label><select id="gDist"></select></div></div></div>
+          <option value="SECRETARIAT">Secretariat</option><option value="SWL">SWL</option></select></div><div><label>District</label><select id="gDist"></select></div></div></div>
         <label class="chk" id="gScanL"><input type="checkbox" id="gScan">Scan and record attendance</label>
         <label class="chk" id="gTitheL"><input type="checkbox" id="gTithe">Input tithes</label>
         <label class="chk"><input type="checkbox" id="gSum">See attendance summary</label>
+        <label class="chk" id="gRegL"><input type="checkbox" id="gReg">Register new members</label>
         <button class="btn gold" id="btnGrant">Save access</button>
       </div>
       <div class="card"><h4 style="margin-top:0">Who has access</h4><div id="gList" class="list"></div></div>
@@ -287,7 +289,7 @@ function signOut(silent) {
 }
 
 var ROLE_NAMES = { ADMIN:'Admin', COMMUNITY_SERVANT:'Community Servant', SR_COORDINATOR:'Sr. Coordinator (read-only)', COORDINATOR:'District Coordinator',
-  SECRETARIAT:'Secretariat', SECRETARY:'District Secretary', MEMBER:'Helper' };
+  SECRETARIAT:'Secretariat', SECRETARY:'District Secretary', SWL:'SWL', MEMBER:'Helper' };
 var VIEWS = ['scan', 'members', 'today', 'tithes', 'register', 'access'];
 function navBtn(v) { return document.querySelector('nav button[data-v="' + v + '"]'); }
 
@@ -305,22 +307,24 @@ function start() {
     $('tDate').value = today(); $('tMonth').value = today().slice(0, 7); $('sFrom').value = today().slice(0, 4) + '-01'; $('sTo').value = today().slice(0, 7);
     var dists = Object.keys(m.districts).map(function (k) { return '<option value="' + k + '">' + esc(m.districts[k]) + ' (' + k + ')</option>'; }).join('');
     $('rDist').innerHTML = dists;
-    if (u.role === 'COORDINATOR') $('rDist').value = u.district;
-    $('rDist').disabled = u.role === 'COORDINATOR';
+    var fixed = !u.master && u.district !== 'ALL';
+    if (fixed) $('rDist').value = u.district;
+    $('rDist').disabled = fixed;
     $('sDist').innerHTML = '<option value="">Whole community</option>' + dists;
     $('sDistBox').classList.toggle('hidden', !(u.master || u.readOnly));
     $('gDist').innerHTML = '<option value="ALL">All districts</option>' + dists;
     $('tInput').classList.toggle('hidden', !u.canTitheInput);
     $('tSumCard').classList.toggle('hidden', !u.canTitheSummary);
     $('gMaster').classList.toggle('hidden', !u.master);
-    $('gScanL').classList.toggle('hidden', u.readOnly); $('gTitheL').classList.toggle('hidden', u.readOnly);
+    $('gScanL').classList.toggle('hidden', u.readOnly); $('gTitheL').classList.toggle('hidden', u.readOnly); $('gRegL').classList.toggle('hidden', u.readOnly);
     $('gHelp').textContent = u.master ? 'Give or change any login. A helper can do only what you tick.'
       : u.readOnly ? 'You may let a person see attendance summaries. You cannot let anyone change data.'
       : 'Let a member of your district help. You can revoke this any time, and it stops at once.';
-    var show = { scan: u.canScan, members: u.role !== 'MEMBER', today: u.canAttSummary, tithes: u.canTitheInput || u.canTitheSummary,
+    var show = { scan: u.canScan, members: u.seesMembers, today: u.canAttSummary, tithes: u.canTitheInput || u.canTitheSummary,
                  register: u.canRegister, access: u.canGrant };
     VIEWS.forEach(function (v) { navBtn(v).classList.toggle('hidden', !show[v]); });
     var first = VIEWS.filter(function (v) { return show[v]; })[0];
+    $('noAccess').classList.toggle('hidden', !!first);
     if (first) navBtn(first).click();
     else VIEWS.forEach(function (v) { $('v-' + v).classList.add('hidden'); });
   }).catch(function (e) { toast(e.message, 4000); });
@@ -649,7 +653,7 @@ function loadAccess() {
   $('gList').innerHTML = '<div class="muted">Loading...</div>';
   call('listAccess').then(function (l) {
     $('gList').innerHTML = l.map(function (x, i) {
-      var can = [x.scan && 'scan', x.tithe && 'tithe input', x.summary && 'attendance summary'].filter(Boolean).join(', ');
+      var can = [x.scan && 'scan', x.tithe && 'tithe input', x.summary && 'attendance summary', x.register && 'register'].filter(Boolean).join(', ');
       return '<div class="it" style="cursor:default"><span>' + esc(x.name) + (x.active !== 'YES' ? ' <span class="pill">off</span>' : '') + '<br><span class="muted">' +
         esc(ROLE_NAMES[x.role] || x.role) + ' · ' + esc(x.district) + ' · ' + esc(x.email) + (can ? ' · may ' + esc(can) : '') + '</span></span><span style="white-space:nowrap">' +
         (x.manage ? '<button class="btn sm ghost" data-edit="' + i + '">Change</button>' + (x.active === 'YES' ? '<button class="btn sm red" data-rev="' + i + '">Revoke</button>' : '') : '') + '</span></div>';
@@ -658,7 +662,7 @@ function loadAccess() {
       b.onclick = function () {
         var x = l[b.dataset.edit]; S.gPick = null; $('gPicked').textContent = '';
         $('gName').value = x.name; $('gEmail').value = x.email; $('gPin').value = ''; $('gRole').value = x.role; $('gDist').value = x.district;
-        $('gScan').checked = x.scan; $('gTithe').checked = x.tithe; $('gSum').checked = x.summary;
+        $('gScan').checked = x.scan; $('gTithe').checked = x.tithe; $('gSum').checked = x.summary; $('gReg').checked = x.register;
         $('gTitle').scrollIntoView({ behavior: 'smooth' });
       };
     });
@@ -667,7 +671,7 @@ function loadAccess() {
         var x = l[b.dataset.rev];
         if (!window.confirm('Revoke access for ' + x.name + '?')) return;
         call('revokeAccess', { email: x.email }).then(function (r) {
-          toast(r.secretary ? 'Extra permissions removed. Their Secretary role stays.' : 'Access revoked. It stops at once.', 4000); loadAccess();
+          toast(r.staff ? 'All permissions removed. Their role stays.' : 'Access revoked. It stops at once.', 4000); loadAccess();
         }).catch(function (e) { toast(e.message, 4000); });
       };
     });
@@ -675,13 +679,13 @@ function loadAccess() {
 }
 $('btnGrant').onclick = function () {
   var b = this, p = { memberNo: S.gPick ? S.gPick.no : '', name: $('gName').value.trim(), email: $('gEmail').value.trim(), pin: $('gPin').value.trim(),
-    scan: $('gScan').checked, tithe: $('gTithe').checked, summary: $('gSum').checked };
+    scan: $('gScan').checked, tithe: $('gTithe').checked, summary: $('gSum').checked, register: $('gReg').checked };
   if (S.user.master) { p.role = $('gRole').value; p.district = $('gDist').value; }
   b.disabled = true;
   call('grantAccess', p).then(function () {
     b.disabled = false; toast('Access saved', 3000); S.gPick = null; $('gPicked').textContent = '';
     ['gName', 'gEmail', 'gPin'].forEach(function (id) { $(id).value = ''; });
-    ['gScan', 'gTithe', 'gSum'].forEach(function (id) { $(id).checked = false; });
+    ['gScan', 'gTithe', 'gSum', 'gReg'].forEach(function (id) { $(id).checked = false; });
     loadAccess();
   }).catch(function (e) { b.disabled = false; toast(e.message, 4000); });
 };
