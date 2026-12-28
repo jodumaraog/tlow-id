@@ -1,0 +1,8 @@
+{
+ "version": 6,
+ "date": "2026-12-28",
+ "changes": [
+  "For \"Other Community Gathering\" you now type the name of the gathering before anyone is recorded.",
+  "The app now tells you when a new version is out, and what changed."
+ ]
+}
