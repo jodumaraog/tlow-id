@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#1f3a68">
 <title>TLOW ID &amp; Attendance</title>
+<meta property="og:title" content="TLOW ID &amp; Attendance">
+<meta property="og:image" content="https://jodumaraog.github.io/tlow-id/icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -90,6 +92,17 @@
     <label>PIN</label><input id="lPin" type="password" inputmode="numeric" autocomplete="current-password">
     <button class="btn" id="btnLogin">Sign in</button>
     <p class="muted">Ask the TLOW Admin for your PIN. On a phone, open the browser menu and tap "Add to Home screen" to install this app.</p>
+  </div>
+</main>
+
+<main id="vPin" class="hidden">
+  <div class="card">
+    <h3 style="margin-top:0">Change your PIN</h3>
+    <p class="muted">Please replace the PIN that was given to you. Use 6 to 8 digits that others cannot guess.</p>
+    <label>Current PIN</label><input id="pOld" type="password" inputmode="numeric" autocomplete="current-password">
+    <label>New PIN</label><input id="pNew" type="password" inputmode="numeric" autocomplete="new-password">
+    <label>New PIN again</label><input id="pNew2" type="password" inputmode="numeric" autocomplete="new-password">
+    <button class="btn" id="btnPin">Save new PIN</button>
   </div>
 </main>
 
@@ -280,6 +293,7 @@ function signOut(silent) {
   if (S.token && !silent) google.script.run.logout(S.token);
   S.token = null; store('tlow_token', null); $('app').classList.add('hidden'); $('vLogin').classList.remove('hidden');
   $('btnOut').classList.add('hidden'); $('hUser').textContent = 'Please sign in';
+  $('vPin').classList.add('hidden'); ['pOld', 'pNew', 'pNew2'].forEach(function (id) { $(id).value = ''; });
   $('btnLogin').disabled = false; $('btnLogin').textContent = 'Sign in';
   // shared devices: leave nothing of the previous person's data on screen
   stopLive(); closeModal(); S.user = null; S.members = null; S.tPick = null; S.gPick = null; S.photoFor = null;
@@ -296,6 +310,11 @@ function navBtn(v) { return document.querySelector('nav button[data-v="' + v + '
 function start() {
   call('me').then(function (m) {
     var u = m.user; S.meta = m; S.user = u; S.members = null;
+    $('vPin').classList.toggle('hidden', !u.mustChangePin);
+    if (u.mustChangePin) {
+      $('vLogin').classList.add('hidden'); $('app').classList.add('hidden'); $('btnOut').classList.remove('hidden');
+      $('hUser').textContent = u.name; return;
+    }
     $('vLogin').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnOut').classList.remove('hidden');
     var scope = u.seesAll ? 'All districts' : (m.districts[u.district] || u.district) + ' District';
     $('hUser').textContent = u.name + ' · ' + (ROLE_NAMES[u.role] || u.role) + ' · ' + scope;
@@ -329,6 +348,15 @@ function start() {
     else VIEWS.forEach(function (v) { $('v-' + v).classList.add('hidden'); });
   }).catch(function (e) { toast(e.message, 4000); });
 }
+
+$('btnPin').onclick = function () {
+  var b = this;
+  if ($('pNew').value !== $('pNew2').value) { toast('The two new PINs do not match.', 3500); return; }
+  b.disabled = true;
+  call('changePin', { oldPin: $('pOld').value, newPin: $('pNew').value }).then(function () {
+    b.disabled = false; ['pOld', 'pNew', 'pNew2'].forEach(function (id) { $(id).value = ''; }); toast('PIN changed'); start();
+  }).catch(function (e) { b.disabled = false; toast(e.message, 4000); });
+};
 
 /* ---------- navigation ---------- */
 document.querySelectorAll('nav button').forEach(function (b) {
