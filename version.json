@@ -1,9 +1,10 @@
 {
- "version": 7,
- "date": "2026-12-29",
+ "version": 8,
+ "date": "2026-12-30",
  "changes": [
-  "Attendance now records the time. Enter the start time to see who is late.",
-  "Attendance and tithe summaries now have charts, tables and highlights.",
-  "New Prophecies tab: take down prophecies and list them by month, word for word."
+  "Correct a recorded attendance: change the member, date, time or gathering.",
+  "Add an attendance by hand for someone who was not scanned.",
+  "Double entries are marked so you can remove the extra one.",
+  "Coordinators can assign a helper to correct and add attendance."
  ]
 }

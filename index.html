@@ -171,7 +171,27 @@
 
     <!-- ATTENDANCE SUMMARY -->
     <section id="v-today" class="hidden">
-      <div class="card">
+      <div class="card hidden" id="fixCard">
+        <button class="btn ghost" id="btnFixOpen" style="margin:0">✏️ Correct or add attendance</button>
+        <div id="fixBox" class="hidden">
+          <label>Date of the gathering</label><input id="fDay" type="date">
+          <div class="row"><button class="btn ghost" id="btnFixShow">Show that day</button><button class="btn" id="btnFixAdd">➕ Add by hand</button></div>
+          <label class="chk"><input type="checkbox" id="fDouble">Show double entries only</label>
+          <div id="fForm" class="hidden">
+            <h4 id="fTitle"></h4>
+            <label>Member (type a name or Member No.)</label><input id="fWho" autocomplete="off">
+            <div id="fHits" class="list"></div>
+            <div class="msg" id="fPicked"></div>
+            <div class="row"><div><label>Date</label><input id="fDate" type="date"></div><div><label>Time in</label><input id="fTime" type="time"></div></div>
+            <label>Event type</label><select id="fType"></select>
+            <label>Name of the gathering</label><input id="fEvName">
+            <label>Start time of the gathering</label><input id="fStart" type="time">
+            <div class="row"><button class="btn gold" id="btnFixSave">Save</button><button class="btn ghost" id="btnFixCancel">Cancel</button></div>
+          </div>
+          <div id="fList" class="list"></div>
+        </div>
+      </div>
+      <div class="card" id="sumFilter">
         <div class="row">
           <div><label>From</label><input id="aFrom" type="date"></div>
           <div><label>To</label><input id="aTo" type="date"></div>
@@ -179,7 +199,7 @@
         <label>Event type</label><select id="aType"></select>
         <button class="btn ghost" id="btnA">Show summary</button>
       </div>
-      <div class="card"><div class="stats" id="aStats"></div><div id="aBody"></div></div>
+      <div class="card" id="sumCard"><div class="stats" id="aStats"></div><div id="aBody"></div></div>
     </section>
 
     <!-- TITHES -->
@@ -263,6 +283,7 @@
         <label class="chk" id="gTitheL"><input type="checkbox" id="gTithe">Input tithes</label>
         <label class="chk"><input type="checkbox" id="gSum">See attendance summary</label>
         <label class="chk" id="gRegL"><input type="checkbox" id="gReg">Register new members</label>
+        <label class="chk" id="gFixL"><input type="checkbox" id="gFix">Correct and add attendance</label>
         <label class="chk"><input type="checkbox" id="gProph">Take down and summarize prophecies</label>
         <button class="btn gold" id="btnGrant">Save access</button>
       </div>
@@ -332,8 +353,8 @@ function signOut(silent) {
   $('btnLogin').disabled = false; $('btnLogin').textContent = 'Sign in';
   // shared devices: leave nothing of the previous person's data on screen
   stopLive(); closeModal(); S.user = null; S.members = null; S.tPick = null; S.gPick = null; S.photoFor = null;
-  ['mList', 'mCount', 'manList', 'resCard', 'aStats', 'aBody', 'tHits', 'tPicked', 'tMine', 'sStats', 'sBody', 'gHits', 'gPicked', 'gList', 'mBody', 'qBody'].forEach(function (id) { $(id).innerHTML = ''; });
-  ['manNo', 'manName', 'mSearch', 'tWho', 'tAmt', 'tNote', 'gWho', 'gName', 'gEmail', 'gPin', 'qText', 'qBy', 'evStart'].forEach(function (id) { $(id).value = ''; });
+  ['mList', 'mCount', 'manList', 'resCard', 'aStats', 'aBody', 'tHits', 'tPicked', 'tMine', 'sStats', 'sBody', 'gHits', 'gPicked', 'gList', 'mBody', 'qBody', 'fList', 'fPicked'].forEach(function (id) { $(id).innerHTML = ''; });
+  ['manNo', 'manName', 'mSearch', 'tWho', 'tAmt', 'tNote', 'gWho', 'gName', 'gEmail', 'gPin', 'qText', 'qBy', 'evStart', 'fWho', 'fDay'].forEach(function (id) { $(id).value = ''; });
   $('resCard').classList.add('hidden');
 }
 
@@ -371,14 +392,17 @@ function start() {
     $('qDate').value = today(); $('qMonth').value = today().slice(0, 7); $('qDist').innerHTML = dists;
     if (fixed) $('qDist').value = u.district;
     $('qDist').disabled = fixed; $('pForm').classList.toggle('hidden', !u.canProphWrite);
+    $('fixCard').classList.toggle('hidden', !u.canFixAtt);
+    $('sumFilter').classList.toggle('hidden', !u.canAttSummary); $('sumCard').classList.toggle('hidden', !u.canAttSummary);
+    $('fixBox').classList.add('hidden'); $('fForm').classList.add('hidden'); $('fList').innerHTML = '';
     $('tInput').classList.toggle('hidden', !u.canTitheInput);
     $('tSumCard').classList.toggle('hidden', !u.canTitheSummary);
     $('gMaster').classList.toggle('hidden', !u.master);
-    $('gScanL').classList.toggle('hidden', u.readOnly); $('gTitheL').classList.toggle('hidden', u.readOnly); $('gRegL').classList.toggle('hidden', u.readOnly);
+    $('gScanL').classList.toggle('hidden', u.readOnly); $('gTitheL').classList.toggle('hidden', u.readOnly); $('gRegL').classList.toggle('hidden', u.readOnly); $('gFixL').classList.toggle('hidden', u.readOnly);
     $('gHelp').textContent = u.master ? 'Give or change any login. A helper can do only what you tick.'
       : u.readOnly ? 'You may let a person see attendance summaries. You cannot let anyone change data.'
       : 'Let a member of your district help. You can revoke this any time, and it stops at once.';
-    var show = { scan: u.canScan, members: u.seesMembers, today: u.canAttSummary, tithes: u.canTitheInput || u.canTitheSummary,
+    var show = { scan: u.canScan, members: u.seesMembers, today: u.canAttSummary || u.canFixAtt, tithes: u.canTitheInput || u.canTitheSummary,
                  register: u.canRegister, access: u.canGrant, proph: u.canProph };
     VIEWS.forEach(function (v) { navBtn(v).classList.toggle('hidden', !show[v]); });
     var first = VIEWS.filter(function (v) { return show[v]; })[0];
@@ -691,6 +715,7 @@ function titheReport(r) {
 }
 $('btnA').onclick = loadAttendance;
 function loadAttendance() {
+  if (!S.user.canAttSummary) return;
   $('aStats').innerHTML = '<div class="muted">Loading...</div>'; $('aBody').innerHTML = '';
   call('attSummary', { from: $('aFrom').value, to: $('aTo').value, eventType: $('aType').value }).then(function (r) {
     $('aStats').innerHTML = stat(r.total, 'Attendances') + stat(r.members, 'Members');
@@ -791,6 +816,71 @@ function loadSummary() {
 }
 function loadTithes() { loadMine(); loadSummary(); }
 
+/* ---------- correcting attendance ---------- */
+function setFixMember(m) {
+  S.fixNo = m ? m.no : null;
+  $('fPicked').textContent = m ? 'Member: ' + disp(m) + ' · ' + m.no : '';
+}
+function openFixForm(rec) {
+  S.fixRec = rec || null;
+  $('fTitle').textContent = rec ? 'Correct this record' : 'Add attendance by hand';
+  setFixMember(rec); $('fWho').value = ''; $('fHits').innerHTML = '';
+  $('fDate').value = rec ? rec.date : $('fDay').value; $('fTime').value = rec ? rec.time : '';
+  var type = rec ? rec.type : $('evType').value;
+  $('fType').innerHTML = S.meta.events.concat(S.meta.events.indexOf(type) < 0 ? [type] : []).map(function (e) { return '<option>' + esc(e) + '</option>'; }).join('');
+  $('fType').value = type;
+  $('fEvName').value = rec ? rec.event : ''; $('fStart').value = rec ? rec.start : '';
+  $('fForm').classList.remove('hidden');
+  $('fForm').scrollIntoView({ block: 'start' });
+}
+function closeFixForm() { $('fForm').classList.add('hidden'); S.fixRec = null; S.fixNo = null; }
+picker('fWho', 'fHits', setFixMember);
+$('btnFixOpen').onclick = function () {
+  if (!$('fixBox').classList.toggle('hidden')) { if (!$('fDay').value) $('fDay').value = today(); loadDay(); }
+};
+$('btnFixShow').onclick = loadDay;
+$('fDay').onchange = loadDay;
+$('fDouble').onchange = loadDay;
+$('btnFixAdd').onclick = function () { openFixForm(null); };
+$('btnFixCancel').onclick = closeFixForm;
+$('btnFixSave').onclick = function () {
+  var b = this, rec = S.fixRec;
+  if (!S.fixNo) { toast('Choose the member.'); return; }
+  if (!$('fDate').value || !$('fTime').value) { toast('Enter the date and the time in.'); return; }
+  b.disabled = true;
+  call('saveAttendance', { key: rec ? rec.key : '', row: rec ? rec.row : 0, no: S.fixNo, date: $('fDate').value, time: $('fTime').value,
+      eventType: $('fType').value, eventName: $('fEvName').value.trim(), startTime: $('fStart').value })
+    .then(function (r) { b.disabled = false; closeFixForm(); $('fDay').value = r.date; toast('Saved'); loadDay(); loadAttendance(); })
+    .catch(function (e) { b.disabled = false; toast(e.message, 5000); });
+};
+function loadDay() {
+  var day = $('fDay').value;
+  if (!day) return;
+  $('fList').innerHTML = '<div class="muted">Loading...</div>';
+  call('attDay', { date: day }).then(function (all) {
+    if ($('fDay').value !== day) return;
+    var list = $('fDouble').checked ? all.filter(function (a) { return a.sameDay; }) : all;
+    var doubles = all.filter(function (a) { return a.sameDay; }).length;
+    $('fList').innerHTML = '<p class="muted">' + all.length + ' record(s)' + (doubles ? ', ' + doubles + ' marked as double' : ', no double entries') + '.</p>' +
+      list.map(function (a, i) {
+        return '<div class="it"><span>' + esc(disp(a)) + '<br><span class="muted">' + esc(clockText(a.time)) + (a.late ? ' · ⚠ late ' + esc(a.minutesLate) + ' min' : '') +
+          ' · ' + esc(a.type) + (a.event ? ' - ' + esc(a.event) : '') + ' · ' + esc(a.method) + '</span>' +
+          (a.sameDay ? '<br><b style="color:var(--warn);font-size:13px">' + (a.sameEvent ? '⚠ Recorded twice for this gathering' : '⚠ Has another record on this day') + '</b>' : '') +
+          '</span><span><button class="btn sm ghost" data-fe="' + i + '">Edit</button><button class="btn sm red" data-fx="' + i + '">Remove</button></span></div>';
+      }).join('');
+    $('fList').querySelectorAll('[data-fe]').forEach(function (b) { b.onclick = function () { openFixForm(list[b.dataset.fe]); }; });
+    $('fList').querySelectorAll('[data-fx]').forEach(function (b) {
+      b.onclick = function () {
+        var a = list[b.dataset.fx];
+        if (!window.confirm('Remove the ' + clockText(a.time) + ' record of ' + disp(a) + ' (' + a.type + ')? A copy is kept in the sheet.')) return;
+        b.disabled = true;
+        call('removeAttendance', { key: a.key, row: a.row }).then(function () { closeFixForm(); toast('Removed'); loadDay(); loadAttendance(); })
+          .catch(function (e) { b.disabled = false; toast(e.message, 5000); });
+      };
+    });
+  }).catch(function (e) { $('fList').innerHTML = ''; toast(e.message, 4000); });
+}
+
 /* ---------- prophecies: kept and listed word for word ---------- */
 $('qAsm').onchange = function () { $('qDistBox').classList.toggle('hidden', this.value !== 'District Assembly'); };
 $('qText').oninput = function () { S.qId = S.qId || newId(); };
@@ -835,7 +925,7 @@ function loadAccess() {
   $('gList').innerHTML = '<div class="muted">Loading...</div>';
   call('listAccess').then(function (l) {
     $('gList').innerHTML = l.map(function (x, i) {
-      var can = [x.scan && 'scan', x.tithe && 'tithe input', x.summary && 'attendance summary', x.register && 'register', x.prophecy && 'prophecies'].filter(Boolean).join(', ');
+      var can = [x.scan && 'scan', x.tithe && 'tithe input', x.summary && 'attendance summary', x.register && 'register', x.prophecy && 'prophecies', x.fix && 'correct attendance'].filter(Boolean).join(', ');
       return '<div class="it" style="cursor:default"><span>' + esc(x.name) + (x.active !== 'YES' ? ' <span class="pill">off</span>' : '') + '<br><span class="muted">' +
         esc(ROLE_NAMES[x.role] || x.role) + ' · ' + esc(x.district) + ' · ' + esc(x.email) + (can ? ' · may ' + esc(can) : '') + '</span></span><span style="white-space:nowrap">' +
         (x.manage ? '<button class="btn sm ghost" data-edit="' + i + '">Change</button>' + (x.active === 'YES' ? '<button class="btn sm red" data-rev="' + i + '">Revoke</button>' : '') : '') + '</span></div>';
@@ -844,7 +934,7 @@ function loadAccess() {
       b.onclick = function () {
         var x = l[b.dataset.edit]; S.gPick = null; $('gPicked').textContent = '';
         $('gName').value = x.name; $('gEmail').value = x.email; $('gPin').value = ''; $('gRole').value = x.role; $('gDist').value = x.district;
-        $('gScan').checked = x.scan; $('gTithe').checked = x.tithe; $('gSum').checked = x.summary; $('gReg').checked = x.register; $('gProph').checked = x.prophecy;
+        $('gScan').checked = x.scan; $('gTithe').checked = x.tithe; $('gSum').checked = x.summary; $('gReg').checked = x.register; $('gProph').checked = x.prophecy; $('gFix').checked = x.fix;
         $('gTitle').scrollIntoView({ behavior: 'smooth' });
       };
     });
@@ -861,13 +951,13 @@ function loadAccess() {
 }
 $('btnGrant').onclick = function () {
   var b = this, p = { memberNo: S.gPick ? S.gPick.no : '', name: $('gName').value.trim(), email: $('gEmail').value.trim(), pin: $('gPin').value.trim(),
-    scan: $('gScan').checked, tithe: $('gTithe').checked, summary: $('gSum').checked, register: $('gReg').checked, prophecy: $('gProph').checked };
+    scan: $('gScan').checked, tithe: $('gTithe').checked, summary: $('gSum').checked, register: $('gReg').checked, prophecy: $('gProph').checked, fix: $('gFix').checked };
   if (S.user.master) { p.role = $('gRole').value; p.district = $('gDist').value; }
   b.disabled = true;
   call('grantAccess', p).then(function () {
     b.disabled = false; toast('Access saved', 3000); S.gPick = null; $('gPicked').textContent = '';
     ['gName', 'gEmail', 'gPin'].forEach(function (id) { $(id).value = ''; });
-    ['gScan', 'gTithe', 'gSum', 'gReg', 'gProph'].forEach(function (id) { $(id).checked = false; });
+    ['gScan', 'gTithe', 'gSum', 'gReg', 'gProph', 'gFix'].forEach(function (id) { $(id).checked = false; });
     loadAccess();
   }).catch(function (e) { b.disabled = false; toast(e.message, 4000); });
 };
@@ -904,10 +994,8 @@ function closeModal() { $('modal').classList.add('hidden'); }
 $('modal').onclick = function (e) { if (e.target === this) closeModal(); };
 
 /* ---------- new releases ---------- */
-var APP_VERSION = 7;
-var WHATS_NEW = ['Attendance now records the time. Enter the start time to see who is late.',
-  'Attendance and tithe summaries now have charts, tables and highlights.',
-  'New Prophecies tab: take down prophecies and list them by month, word for word.'];
+var APP_VERSION = 8;
+var WHATS_NEW = ["Correct a recorded attendance: change the member, date, time or gathering.", "Add an attendance by hand for someone who was not scanned.", "Double entries are marked so you can remove the extra one.", "Coordinators can assign a helper to correct and add attendance."];
 function updCard(title, lead, changes, button, onTap) {
   $('updBody').innerHTML = '<h3 style="margin-top:0">' + esc(title) + '</h3>' + (lead ? '<p>' + esc(lead) + '</p>' : '') +
     '<ul>' + changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><button class="btn" id="btnUpd">' + esc(button) + '</button>';
