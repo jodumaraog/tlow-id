@@ -46,7 +46,7 @@
   .pill { font-size:11px; background:#e8ecf4; color:var(--blue); padding:2px 7px; border-radius:20px; white-space:nowrap; }
   table.kv { width:100%; border-collapse:collapse; font-size:14px; } table.kv td { padding:5px 3px; border-bottom:1px solid #f0f0f0; vertical-align:top; }
   table.kv td:first-child { color:#666; width:40%; }
-  .stats { display:flex; flex-wrap:wrap; gap:8px; } .stats div { flex:1; min-width:80px; background:#e8ecf4; border-radius:8px; padding:8px; text-align:center; }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; } .stats div { flex:1 1 auto; min-width:max-content; background:#e8ecf4; border-radius:8px; padding:8px; text-align:center; }
   .stats b { display:block; font-size:22px; color:var(--blue); }
   #modal { position:fixed; inset:0; background:#0008; z-index:10; overflow:auto; padding:16px; }
   #modal .card { max-width:560px; margin:20px auto; }
@@ -618,7 +618,7 @@ function renderMembers(list) {
   $('mCount').textContent = hits.length + ' of ' + list.length + ' members, sorted by family name, then nickname';
   $('mList').innerHTML = hits.map(function (m) {
     return '<div class="it" data-no="' + esc(m.no) + '"><span>' + esc(disp(m)) + '<br><span class="muted">' + esc(m.status) + (m.photo ? ' · 📷' : '') +
-      (m.tithe !== undefined && m.tithe !== '' ? ' · Tithe score ' + esc(m.tithe) : '') + '</span></span><span class="pill">' + esc(m.no) + '</span></div>';
+      (m.tithe !== undefined && m.tithe !== '' ? ' · Tithe score ' + esc(scoreText(m.tithe)) : '') + '</span></span><span class="pill">' + esc(m.no) + '</span></div>';
   }).join('');
   $('mList').querySelectorAll('.it').forEach(function (it) { it.onclick = function () { openMember(it.dataset.no); }; });
 }
@@ -627,13 +627,14 @@ function peso(n) { return '₱' + Number(n || 0).toLocaleString('en-PH', { minim
 function openMember(no) {
   openModal('<div class="muted">Loading...</div>');
   call('getMember', { no: no }).then(function (m) {
-    var rows = (m.fields || []).filter(function (f) { return f[1] !== ''; });
+    var rows = (m.fields || []).filter(function (f) { return f[1] !== ''; })
+      .map(function (f) { return /Tithe Score/.test(f[0]) ? [f[0], scoreText(f[1])] : f; });
     $('mBody').innerHTML = whoHtml(m) +
       '<div class="row">' + (m.canPhoto ? '<button class="btn ghost" data-a="photo">📸 Photo</button>' : '') + '<button class="btn ghost" data-a="id">🪪 ID</button>' +
       (m.canTithe ? '<button class="btn ghost" data-a="tithe">₱ Tithe</button>' : '') + '</div>' +
       (m.canEdit ? '<div class="row"><button class="btn ghost" data-a="edit">✏️ Change data</button><button class="btn red" data-a="delete">🗑 Delete</button></div>' : '') +
       '<div style="margin-top:12px">' + kv(rows) + '</div>' +
-      (m.tithes && m.tithes.length ? '<h4>Recent tithes</h4>' + kv(m.tithes.map(function (t) { return [t.month, peso(t.amount) + ' · ' + t.method]; })) : '') +
+      (m.tithes && m.tithes.length ? '<h4>Recent tithes</h4>' + kv(m.tithes.map(function (t) { return [t.month, peso(t.amount) + ' · ' + t.method + (t.members && t.members.length > 1 ? ' · joint: ' + t.unit : '')]; })) : '') +
       (m.history && m.history.length ? '<h4>Recent attendance (date and time)</h4>' + kv(m.history) : '') +
       '<button class="btn" data-a="close">Close</button>';
     wire($('mBody'), m); loadPhoto(m.no, $('mBody').querySelector('.ph'));
@@ -669,6 +670,7 @@ function removeMember(m) {
 }
 
 /* ---------- attendance summary ---------- */
+function scoreText(v) { var n = parseFloat(v); return isNaN(n) ? v : Math.round(String(v).indexOf('%') >= 0 || n > 1 ? n : n * 100) + '%'; }
 function stat(n, label) { return '<div><b>' + esc(n) + '</b>' + esc(label) + '</div>'; }
 function distName(k) { return k === 'ALL' ? 'Community' : (S.meta.districts[k] || k); }
 /* ---------- charts and tables: one colour, every bar labelled ---------- */
@@ -782,7 +784,7 @@ $('btnTSave').onclick = function () {
   save().catch(function (e) { b.disabled = false; toast(e.message, 4000); });
 };
 function titheLine(x, canVoid) {
-  return '<div class="it" style="cursor:default"><span>' + esc(x.name) + '<br><span class="muted">' + esc(x.date) + ' · for ' + esc(x.month) + ' · ' + esc(x.method) +
+  return '<div class="it" style="cursor:default"><span>' + esc(x.unit || x.name) + '<br><span class="muted">' + esc(x.date) + ' · for ' + esc(x.month) + ' · ' + esc(x.method) +
     (x.status === 'VOID' ? ' · VOIDED' : '') + '</span></span><span style="white-space:nowrap">' + esc(peso(x.amount)) +
     (canVoid && x.status !== 'VOID' ? '<button class="btn sm red" data-void="' + esc(x.id) + '">Void</button>' : '') + '</span></div>';
 }
@@ -806,10 +808,13 @@ function loadSummary() {
   if (!S.user.canTitheSummary) return;
   $('sStats').innerHTML = '<div class="muted">Loading...</div>'; $('sBody').innerHTML = '';
   call('titheSummary', { from: $('sFrom').value, to: $('sTo').value, district: $('sDist').value }).then(function (r) {
-    $('sStats').innerHTML = stat(peso(r.total), 'Total') + stat(r.givers, 'Givers') + stat(r.count, 'Entries');
+    $('sStats').innerHTML = stat(peso(r.total), 'Tithes') + stat(r.givers, 'Givers') + stat(r.count, 'Entries');
+    var receipts = !r.others.length ? '' : '<h4>All receipts</h4>' + grid(['Source', 'Amount'], [['Tithes', peso(r.total)]].concat(
+      r.others.map(function (o) { return [o.label, peso(o.total)]; }), [['Total receipts', peso(r.receipts)]])) +
+      '<p class="muted">Donations and other receipts are not counted as any member\'s tithe.</p>';
     if (!r.entries.length) { $('sBody').innerHTML = '<p class="muted">No tithes entered for these months yet.</p>' + titheReport(r); return; }
-    $('sBody').innerHTML = titheReport(r) +
-      '<h4>By member</h4>' + kv(r.people.map(function (p) { return [disp(p), peso(p.total) + ' · ' + p.months + ' month(s)']; })) +
+    $('sBody').innerHTML = receipts + titheReport(r) +
+      '<h4>By contributing unit or member</h4>' + kv(r.people.map(function (p) { return [p.unit || disp(p), peso(p.total) + ' · ' + p.months + ' month(s)']; })) +
       '<h4>Latest entries</h4><div class="list">' + r.entries.map(function (x) { return titheLine(x, !S.user.readOnly); }).join('') + '</div>';
     wireVoid($('sBody'), loadTithes);
   }).catch(function (e) { $('sStats').innerHTML = ''; toast(e.message, 4000); });
@@ -994,8 +999,8 @@ function closeModal() { $('modal').classList.add('hidden'); }
 $('modal').onclick = function (e) { if (e.target === this) closeModal(); };
 
 /* ---------- new releases ---------- */
-var APP_VERSION = 8;
-var WHATS_NEW = ["Correct a recorded attendance: change the member, date, time or gathering.", "Add an attendance by hand for someone who was not scanned.", "Double entries are marked so you can remove the extra one.", "Coordinators can assign a helper to correct and add attendance."];
+var APP_VERSION = 9;
+var WHATS_NEW = ["2026 tithes from the Treasury workbook are in the app. A couple's contribution shows on both records.", "Donations and other receipts are listed separately from tithes.", "Large totals and tithe scores now display properly."];
 function updCard(title, lead, changes, button, onTap) {
   $('updBody').innerHTML = '<h3 style="margin-top:0">' + esc(title) + '</h3>' + (lead ? '<p>' + esc(lead) + '</p>' : '') +
     '<ul>' + changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><button class="btn" id="btnUpd">' + esc(button) + '</button>';
