@@ -784,7 +784,7 @@ $('btnTSave').onclick = function () {
   save().catch(function (e) { b.disabled = false; toast(e.message, 4000); });
 };
 function titheLine(x, canVoid) {
-  return '<div class="it" style="cursor:default"><span>' + esc(x.unit || x.name) + '<br><span class="muted">' + esc(x.date) + ' · for ' + esc(x.month) + ' · ' + esc(x.method) +
+  return '<div class="it" style="cursor:default"><span>' + esc(x.unit || x.name) + '<br><span class="muted">' + (x.date ? esc(x.date) + ' · ' : '') + 'for ' + esc(x.month) + ' · ' + esc(x.method) +
     (x.status === 'VOID' ? ' · VOIDED' : '') + '</span></span><span style="white-space:nowrap">' + esc(peso(x.amount)) +
     (canVoid && x.status !== 'VOID' ? '<button class="btn sm red" data-void="' + esc(x.id) + '">Void</button>' : '') + '</span></div>';
 }
